@@ -1,0 +1,323 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskFlow - Productivity Manager</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+font-family:Arial,sans-serif;
+background:#f3f5fa;
+color:#20243a;
+transition:.3s;
+}
+body.dark{background:#151827;color:white}
+header{
+background:#6558e8;color:white;padding:22px 7%;
+display:flex;justify-content:space-between;align-items:center;
+}
+.logo{font-size:25px;font-weight:bold}
+header button{background:white;color:#6558e8}
+button{
+border:0;padding:11px 16px;border-radius:7px;
+cursor:pointer;font-weight:bold;
+}
+button:hover{opacity:.85}
+.container{max-width:1050px;margin:35px auto;padding:0 20px}
+.welcome{margin-bottom:25px}
+.welcome p{color:#85899a;margin-top:7px}
+.stats{
+display:grid;grid-template-columns:repeat(3,1fr);
+gap:15px;margin-bottom:30px;
+}
+.stat{
+background:white;padding:22px;border-radius:12px;
+box-shadow:0 3px 12px #00000008;
+}
+.dark .stat,.dark .panel,.dark .task{background:#24293c}
+.stat h2{color:#6558e8;font-size:30px;margin-top:10px}
+.panel{
+background:white;padding:22px;border-radius:12px;
+margin-bottom:22px;
+}
+form{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+input,select{
+padding:13px;border:1px solid #ddd;border-radius:7px;
+flex:1;min-width:130px;background:transparent;color:inherit;
+}
+form button,.primary{background:#6558e8;color:white}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.controls input{min-width:200px}
+.task{
+background:white;padding:17px;border-radius:10px;
+margin-bottom:12px;display:flex;align-items:center;
+gap:13px;box-shadow:0 2px 8px #00000008;
+}
+.task-info{flex:1}
+.task-info h3{margin-bottom:6px}
+.task-info p{font-size:13px;color:#888}
+.completed{text-decoration:line-through;opacity:.5}
+.priority{font-size:12px;font-weight:bold}
+.High{color:#e44e59}
+.Medium{color:#e49b29}
+.Low{color:#16a47d}
+.actions{display:flex;gap:7px}
+.actions button{padding:8px}
+.delete{background:#ffe5e5;color:#d33}
+.edit{background:#e9e7ff;color:#6558e8}
+.empty{text-align:center;padding:30px;color:#888}
+footer{text-align:center;padding:25px;color:#999}
+@media(max-width:600px){
+.stats{grid-template-columns:1fr}
+.task{align-items:flex-start;flex-wrap:wrap}
+.actions{width:100%}
+.actions button{flex:1}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">✦ TaskFlow</div>
+<button onclick="toggleTheme()">🌙 Theme</button>
+</header>
+
+<div class="container">
+
+<div class="welcome">
+<h1>My Workspace 👋</h1>
+<p>Organize your work and achieve your goals.</p>
+</div>
+
+<div class="stats">
+<div class="stat">
+<p>Total Tasks</p>
+<h2 id="total">0</h2>
+</div>
+<div class="stat">
+<p>Completed</p>
+<h2 id="done">0</h2>
+</div>
+<div class="stat">
+<p>Pending</p>
+<h2 id="pending">0</h2>
+</div>
+</div>
+
+<div class="panel">
+<h2 id="formTitle">Create a New Task</h2>
+
+<form id="taskForm">
+<input id="taskName" placeholder="Enter task name..." required>
+<input id="dueDate" type="date" required>
+
+<select id="priority">
+<option value="Low">Low Priority</option>
+<option value="Medium" selected>Medium Priority</option>
+<option value="High">High Priority</option>
+</select>
+
+<button type="submit" id="submitBtn">+ Add Task</button>
+</form>
+</div>
+
+<div class="panel">
+<h2>My Tasks</h2>
+<br>
+
+<div class="controls">
+<input id="search" placeholder="Search tasks..." oninput="render()">
+
+<select id="filter" onchange="render()">
+<option value="All">All Tasks</option>
+<option value="Pending">Pending</option>
+<option value="Completed">Completed</option>
+</select>
+
+<select id="sort" onchange="render()">
+<option value="newest">Newest First</option>
+<option value="oldest">Oldest First</option>
+<option value="priority">High Priority First</option>
+</select>
+</div>
+
+<div id="taskList"></div>
+</div>
+
+</div>
+
+<footer>© 2026 TaskFlow | Manage your time better.</footer>
+
+<script>
+
+let tasks=JSON.parse(localStorage.getItem("taskflow")||"[]");
+let editingId=null;
+
+function save(){
+localStorage.setItem("taskflow",JSON.stringify(tasks));
+}
+
+function updateStats(){
+document.getElementById("total").textContent=tasks.length;
+document.getElementById("done").textContent=
+tasks.filter(t=>t.completed).length;
+document.getElementById("pending").textContent=
+tasks.filter(t=>!t.completed).length;
+}
+
+document.getElementById("taskForm").addEventListener("submit",function(e){
+e.preventDefault();
+
+const name=document.getElementById("taskName").value.trim();
+const date=document.getElementById("dueDate").value;
+const priority=document.getElementById("priority").value;
+
+if(!name||!date)return;
+
+if(editingId!==null){
+tasks=tasks.map(t=>t.id===editingId?
+{...t,name,date,priority}:t);
+editingId=null;
+document.getElementById("formTitle").textContent="Create a New Task";
+document.getElementById("submitBtn").textContent="+ Add Task";
+}else{
+tasks.push({
+id:Date.now(),
+name,date,priority,
+completed:false,
+created:Date.now()
+});
+}
+
+save();
+this.reset();
+render();
+});
+
+function toggleTask(id){
+tasks=tasks.map(t=>t.id===id?
+{...t,completed:!t.completed}:t);
+save();
+render();
+}
+
+function deleteTask(id){
+if(!confirm("Delete this task?"))return;
+tasks=tasks.filter(t=>t.id!==id);
+save();
+render();
+}
+
+function editTask(id){
+const task=tasks.find(t=>t.id===id);
+if(!task)return;
+
+document.getElementById("taskName").value=task.name;
+document.getElementById("dueDate").value=task.date;
+document.getElementById("priority").value=task.priority;
+
+editingId=id;
+document.getElementById("formTitle").textContent="Edit Task";
+document.getElementById("submitBtn").textContent="Save Changes";
+
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function render(){
+
+const search=document.getElementById("search").value.toLowerCase();
+const filter=document.getElementById("filter").value;
+const sort=document.getElementById("sort").value;
+
+let filtered=tasks.filter(t=>
+t.name.toLowerCase().includes(search)&&
+(filter==="All"||
+(filter==="Completed"&&t.completed)||
+(filter==="Pending"&&!t.completed))
+);
+
+if(sort==="newest")filtered.sort((a,b)=>b.created-a.created);
+if(sort==="oldest")filtered.sort((a,b)=>a.created-b.created);
+if(sort==="priority"){
+const order={High:3,Medium:2,Low:1};
+filtered.sort((a,b)=>order[b.priority]-order[a.priority]);
+}
+
+const list=document.getElementById("taskList");
+list.innerHTML="";
+
+if(filtered.length===0){
+list.innerHTML='<div class="empty">🎯 No tasks found. Add a new task!</div>';
+}
+
+filtered.forEach(t=>{
+
+const div=document.createElement("div");
+div.className="task";
+
+const info=document.createElement("div");
+info.className="task-info";
+
+const title=document.createElement("h3");
+title.textContent=t.name;
+if(t.completed)title.classList.add("completed");
+
+const details=document.createElement("p");
+details.textContent="Due: "+t.date+" | Priority: "+t.priority;
+
+const priority=document.createElement("span");
+priority.className="priority "+t.priority;
+priority.textContent=t.priority+" Priority";
+
+info.append(title,details,priority);
+
+const check=document.createElement("input");
+check.type="checkbox";
+check.checked=t.completed;
+check.style.flex="0 0 auto";
+check.addEventListener("change",()=>toggleTask(t.id));
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const edit=document.createElement("button");
+edit.className="edit";
+edit.textContent="Edit";
+edit.onclick=()=>editTask(t.id);
+
+const del=document.createElement("button");
+del.className="delete";
+del.textContent="Delete";
+del.onclick=()=>deleteTask(t.id);
+
+actions.append(edit,del);
+div.append(check,info,actions);
+list.append(div);
+
+});
+
+updateStats();
+}
+
+function toggleTheme(){
+document.body.classList.toggle("dark");
+localStorage.setItem("taskflowTheme",
+document.body.classList.contains("dark")?"dark":"light");
+}
+
+if(localStorage.getItem("taskflowTheme")==="dark"){
+document.body.classList.add("dark");
+}
+
+document.getElementById("dueDate").min=
+new Date().toISOString().split("T")[0];
+
+render();
+
+</script>
+</body>
+</html>
